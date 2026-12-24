@@ -247,15 +247,31 @@ function leaveNow() {
   afterLeave?.();
 }
 
+function leaveGuest(onSuccess, onFailure = () => {}) {
+  if (!socket.connected) {
+    notify('Reconnect before leaving the room.');
+    onFailure();
+    return;
+  }
+  socket.timeout(5000).emit('leave', {}, (error, res) => {
+    if (error || res.error) {
+      notify(res?.error ?? 'Could not leave the room. Please try again.');
+      onFailure();
+      return;
+    }
+    onSuccess();
+  });
+}
+
 /** Guests leave at once; the host has to choose what happens to the room. */
 function requestLeave(then) {
   afterLeave = then;
-  if (isAdmin && state) {
+  if (!state) return notify('Waiting for the room to reconnect. Please try again.');
+  if (isAdmin) {
     listNewHosts();
     $('leave-dialog').showModal();
   } else {
-    socket.emit('leave');
-    leaveNow();
+    leaveGuest(leaveNow);
   }
 }
 
@@ -436,11 +452,15 @@ $('logout').addEventListener('click', () => {
 });
 
 $('leave-close').addEventListener('click', () => {
-  socket.emit('leave');
-  leaveNow();
+  if (!socket.connected) return notify('Reconnect before closing the room.');
+  socket.timeout(5000).emit('leave', { close: true }, (error, res) => {
+    if (error || res.error) return notify(res?.error ?? 'Could not close the room. Please try again.');
+    leaveNow();
+  });
 });
 
 $('leave-transfer').addEventListener('click', () => {
+  if (!socket.connected) return notify('Reconnect before transferring the room.');
   socket.timeout(5000).emit('leave', { newHost: $('new-host').value }, (error, res) => {
     if (error || res.error) return notify(res?.error ?? 'Could not hand over the room. Please try again.');
     leaveNow();
@@ -524,18 +544,21 @@ window.addEventListener('popstate', () => {
     state = null;
     tick(); // Track ids repeat between rooms, so unload the old room's song first.
     join(id);
-  } else if (isAdmin && state) {
+  } else if (!roomId) {
+    show('lobby');
+  } else if (isAdmin || !state) {
     // Back button: stay in the room and ask first.
     history.pushState(null, '', `?room=${roomId}`);
     requestLeave();
   } else {
-    socket.emit('leave');
-    exitRoom();
+    leaveGuest(exitRoom, () => history.replaceState(null, '', `?room=${roomId}`));
   }
 });
 
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden && loggedIn) socket.emit('sync');
+  if (document.hidden || !loggedIn) return;
+  if (socket.connected) socket.emit('sync');
+  else socket.connect();
 });
 
 socket.on('connect', () => {
@@ -561,6 +584,7 @@ socket.on('closed', ({ id }) => {
 });
 socket.on('state', (next) => {
   if (next.id !== roomId) return;
+  if (state && next.serverId !== state.serverId) loadedTrackId = null;
   state = next;
   stateReceivedAt = performance.now();
   renderRoom();

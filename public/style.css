@@ -207,6 +207,14 @@ body:has(#lobby:not([hidden])) main, #lobby { display: flex; flex-direction: col
 
 /* PC: login and realm list sit in the middle of the screen. */
 @media (min-width: 821px) {
+  .grecaptcha-badge {
+    left: 0 !important;
+    right: auto !important;
+    width: 70px !important;
+    overflow: hidden;
+    transition: width 0.3s !important;
+  }
+  .grecaptcha-badge:is(:hover, :focus-within) { width: 256px !important; }
   /* Auto margins, unlike justify-content, never push the top out of reach on short screens. */
   body:has(#room[hidden]) header { margin-top: auto; }
   body:has(#room[hidden]) main { margin-bottom: auto; }

@@ -45,10 +45,10 @@ Without keys, the bot check is off.
    Logging in does not work over plain `http` in production.
 
 Serve the app from the root of a domain or subdomain (not a subfolder), and keep it to a single
-instance, because rooms live in that process's memory.
+instance: live room connections and playback are managed by that process.
 
-`data/jukebox.db` holds the accounts. Back it up, and keep the `data` folder when you upload a
-new version.
+`data/jukebox.db` holds accounts, login sessions, rooms, and playlists. Back it up, and keep the
+`data` folder when you upload a new version.
 
 ## Use it
 
@@ -76,7 +76,9 @@ To try the guest view on the same computer, use a private window or a different 
 
 ## Good to know
 
-- Rooms and playlists live in memory: restarting the server clears them. Empty rooms are removed after an hour.
+- Rooms and playlists survive server restarts. The current song starts again from the beginning
+  after a restart. Rooms close when the host chooses to close them, or after 10 minutes with no
+  connected listeners. A brief disconnect does not close the room.
 - The player has no YouTube controls and ignores clicks. Volume and mute only affect you.
 - Some videos cannot be embedded. Ads, if YouTube shows them, can't be skipped from the player;
   you catch up with the room afterwards.

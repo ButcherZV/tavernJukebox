@@ -1,9 +1,15 @@
 import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync, rmdirSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { io } from 'socket.io-client';
 import { createApp } from '../lib/app.js';
 import { Room } from '../lib/room.js';
+import { openRoomStore } from '../lib/roomStore.js';
+import { openUserStore } from '../lib/users.js';
 import { formatTitle, parseVideoId } from '../lib/youtube.js';
 
 test('shows songs as "Artist - Song" without repeating the artist', () => {
@@ -92,10 +98,14 @@ async function start(t, options) {
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   const url = `http://127.0.0.1:${server.address().port}`;
   const sockets = [];
-  t.after(() => {
+  let stopped = false;
+  async function stop() {
+    if (stopped) return;
+    stopped = true;
     sockets.forEach((s) => s.close());
-    ioServer.close();
-  });
+    await new Promise((resolve) => ioServer.close(resolve));
+  }
+  t.after(stop);
 
   const post = (path, body, cookie = '') =>
     fetch(`${url}/api/${path}`, {
@@ -121,7 +131,7 @@ async function start(t, options) {
     return socket;
   }
 
-  return { post, signup, connect };
+  return { post, signup, connect, stop };
 }
 
 const ask = (socket, event, data) => socket.timeout(2000).emitWithAck(event, data);
@@ -172,7 +182,7 @@ test('the room closes when the host leaves, but not when a guest does', async (t
   guest.emit('leave');
   assert.deepEqual(await ask(guest, 'join', { id }), { isAdmin: false });
 
-  host.emit('leave');
+  host.emit('leave', { close: true });
   await until(() => guest.closedRoom === id);
   assert.ok((await ask(guest, 'join', { id })).error);
 });
@@ -228,4 +238,124 @@ test('limits how fast one user can add songs', async (t) => {
   const add = () => ask(socket, 'add', { url: 'https://youtu.be/aaaaaaaaaaa' });
   for (let i = 0; i < 15; i++) assert.equal((await add()).error, undefined);
   assert.ok((await add()).error);
+});
+
+function temporaryDatabase(t, apps) {
+  const dir = mkdtempSync(join(tmpdir(), 'jukebox-test-'));
+  const file = join(dir, 'test.db');
+  t.after(async () => {
+    for (const app of apps) await app.stop();
+    for (const suffix of ['', '-journal', '-wal', '-shm']) rmSync(file + suffix, { force: true });
+    rmdirSync(dir);
+  });
+  return file;
+}
+
+test('a brief host disconnect preserves the room, playlist and host role', async (t) => {
+  const { signup, connect } = await start(t);
+  const cookie = await signup('host');
+  const host = await connect(cookie);
+  const returning = await connect(cookie);
+  returning.on('rooms', (rooms) => (returning.rooms = rooms));
+  const { id } = await ask(host, 'create', { name: 'Tavern' });
+  await ask(host, 'join', { id });
+  await ask(host, 'add', { url: 'https://youtu.be/aaaaaaaaaaa' });
+  assert.ok((await ask(host, 'leave', {})).error);
+  host.disconnect();
+  await until(() => returning.rooms?.some((room) => room.id === id && room.listeners === 0));
+  assert.deepEqual(await ask(returning, 'join', { id }), { isAdmin: true });
+  await until(() => returning.state?.tracks.length === 1);
+  assert.equal(returning.state.tracks[0].videoId, 'aaaaaaaaaaa');
+});
+
+test('restart restores room, transferred host, playlist and current song from the beginning', async (t) => {
+  const apps = [];
+  const dbFile = temporaryDatabase(t, apps);
+  const first = await start(t, { dbFile });
+  apps.push(first);
+  const hostCookie = await first.signup('host');
+  const guestCookie = await first.signup('guest');
+  const host = await first.connect(hostCookie);
+  const guest = await first.connect(guestCookie);
+  const { id } = await ask(host, 'create', { name: 'Tavern' });
+  await ask(host, 'join', { id });
+  await ask(guest, 'join', { id });
+  await ask(host, 'add', { url: 'https://youtu.be/aaaaaaaaaaa' });
+  await ask(host, 'add', { url: 'https://youtu.be/bbbbbbbbbbb' });
+  await ask(host, 'add', { url: 'https://youtu.be/ccccccccccc' });
+  await until(() => guest.state?.tracks.length === 3);
+  host.emit('remove', { trackId: 3 });
+  await until(() => guest.state.tracks.length === 2);
+  host.emit('skip', { trackId: 1 });
+  await until(() => guest.state.index === 1);
+  guest.emit('duration', { trackId: 2, seconds: 200, played: 5 });
+  await until(() => guest.state.elapsed !== null);
+  const oldServerId = guest.state.serverId;
+  assert.deepEqual(await ask(host, 'leave', { newHost: 'guest' }), {});
+  await first.stop();
+
+  const second = await start(t, { dbFile });
+  apps.push(second);
+  const restored = await second.connect(guestCookie);
+  assert.deepEqual(await ask(restored, 'join', { id }), { isAdmin: true });
+  await until(() => restored.state?.tracks.length === 2);
+  assert.equal(restored.state.host, 'guest');
+  assert.equal(restored.state.index, 1);
+  assert.equal(restored.state.elapsed, null);
+  assert.equal(restored.state.duration, null);
+  assert.notEqual(restored.state.serverId, oldServerId);
+  await ask(restored, 'add', { url: 'https://youtu.be/ddddddddddd' });
+  await until(() => restored.state.tracks.length === 3);
+  assert.deepEqual(restored.state.tracks.map((track) => track.id), [1, 2, 4]);
+
+  assert.deepEqual(await ask(restored, 'leave', { close: true }), {});
+  await second.stop();
+  const third = await start(t, { dbFile });
+  apps.push(third);
+  const returning = await third.connect(hostCookie);
+  assert.equal((await ask(returning, 'join', { id })).error, 'That room no longer exists.');
+});
+
+test('an empty room expires after exactly ten minutes', async (t) => {
+  const apps = [];
+  const dbFile = temporaryDatabase(t, apps);
+  const users = openUserStore(dbFile);
+  const host = await users.createUser('host', 'correct horse');
+  const store = openRoomStore(users.db);
+  const now = Date.now();
+  store.save(new Room({ id: 'room', name: 'Tavern', adminId: host.id, adminName: host.username, lastActiveAt: now }));
+  store.save(new Room({
+    id: 'expired', name: 'Expired', adminId: host.id, adminName: host.username,
+    lastActiveAt: now - 600_000,
+  }));
+  const interrupted = new Room({
+    id: 'interrupted', name: 'Interrupted', adminId: host.id, adminName: host.username,
+    lastActiveAt: now - 599_000,
+  });
+  interrupted.join('socket', { userId: host.id, name: host.username });
+  store.save(interrupted);
+  users.close();
+
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now });
+  const { server, io: ioServer } = newApp({ dbFile });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const db = new DatabaseSync(dbFile);
+  let stopped = false;
+  apps.push({ async stop() {
+    if (stopped) return;
+    stopped = true;
+    db.close();
+    await new Promise((resolve) => ioServer.close(resolve));
+  } });
+  const exists = (id) => Boolean(db.prepare('SELECT id FROM rooms WHERE id = ?').get(id));
+  assert.equal(exists('expired'), false);
+  t.mock.timers.tick(15_999);
+  assert.equal(exists('interrupted'), true);
+  t.mock.timers.tick(1);
+  assert.equal(exists('interrupted'), false);
+  t.mock.timers.tick(583_999);
+  assert.equal(exists('room'), true);
+  t.mock.timers.tick(1);
+  assert.equal(exists('room'), false);
+  await apps[0].stop();
 });
