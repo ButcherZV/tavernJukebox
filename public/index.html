@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Song Queue - Tavern Jukebox</title>
+  <link rel="stylesheet" href="/fonts/cinzel/600.css">
+  <link rel="stylesheet" href="/fonts/cinzel/800.css">
+  <link rel="stylesheet" href="/fonts/marcellus/400.css">
+  <link rel="stylesheet" href="/style.css">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎵</text></svg>">
+</head>
+<body>
+  <header>
+    <h1>Tavern Jukebox</h1>
+    <div id="account" hidden>
+      <span id="whoami"></span>
+      <button id="logout" type="button">Log out</button>
+    </div>
+  </header>
+
+  <p id="notice" class="tooltip" role="alert" hidden></p>
+
+  <main>
+    <section id="login" class="frame narrow" hidden>
+      <div class="tabs">
+        <button id="tab-login" type="button">Log In</button>
+        <button id="tab-signup" type="button">Sign Up</button>
+      </div>
+      <h2 id="login-title"></h2>
+      <p id="login-hint" class="muted"></p>
+      <form id="login-form">
+        <input id="username" maxlength="24" placeholder="Username" autocomplete="username" aria-label="Username" required>
+        <input id="password" type="password" minlength="8" maxlength="128" placeholder="Password" aria-label="Password" required>
+        <input id="confirm" type="password" maxlength="128" placeholder="Repeat password" autocomplete="new-password" aria-label="Repeat password" required>
+        <button id="login-submit"></button>
+        <p id="login-error" role="alert"></p>
+      </form>
+    </section>
+
+    <section id="lobby" class="frame medium" hidden>
+      <h2>Choose a Realm</h2>
+      <ul id="room-list" class="list"></ul>
+      <p id="no-rooms" class="muted">No rooms yet. Be the first to open one!</p>
+      <h3>Create a new room</h3>
+      <form id="create-form">
+        <input id="room-name" maxlength="40" placeholder="Room name" aria-label="Room name" required>
+        <button>Create Room</button>
+      </form>
+    </section>
+
+    <section id="room" hidden>
+      <div class="room-bar">
+        <button id="leave" type="button">Leave</button>
+        <h2 id="room-title"></h2>
+        <button id="share" type="button">Share</button>
+      </div>
+
+      <div class="columns">
+        <div class="frame">
+          <div id="stage">
+            <div id="player"></div>
+            <p id="idle">The tavern is quiet… add a song to begin.</p>
+          </div>
+          <button id="unlock" type="button" hidden>Click to listen</button>
+          <p id="now-playing" class="gold"></p>
+          <div id="castbar" role="progressbar" aria-label="Song progress">
+            <div id="castbar-fill"></div>
+            <span id="castbar-time"></span>
+          </div>
+          <div class="controls">
+            <button id="mute" type="button">Mute</button>
+            <input id="volume" type="range" min="0" max="100" aria-label="Your volume">
+            <button id="skip" type="button" hidden>Skip Song</button>
+          </div>
+        </div>
+
+        <div class="frame playlist-panel">
+          <h3>Quest Log - Playlist</h3>
+          <p id="empty-playlist" class="muted">No songs yet.</p>
+          <ol id="playlist" class="list"></ol>
+          <form id="add-form">
+            <input id="song-url" placeholder="Paste a YouTube link" aria-label="YouTube link" required>
+            <button>Add Song</button>
+          </form>
+        </div>
+
+        <div class="frame party-panel">
+          <h3 id="party-title">Party</h3>
+          <ul id="party"></ul>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="leave-dialog" class="frame" aria-labelledby="leave-title">
+    <h3 id="leave-title">Leave the room?</h3>
+    <p>You're the host. Close the room for everyone, or hand it to someone else.</p>
+    <label for="new-host">New host</label>
+    <select id="new-host"></select>
+    <button id="leave-close" type="button">Leave room and close it</button>
+    <button id="leave-transfer" type="button">Make another user host and leave</button>
+    <button id="leave-cancel" type="button" autofocus>Cancel</button>
+  </dialog>
+
+  <p id="toast" class="tooltip" role="status" hidden></p>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>

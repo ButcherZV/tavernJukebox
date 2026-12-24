@@ -1,0 +1,230 @@
+/* Fantasy-MMO inspired theme: all frames and textures are drawn in CSS. */
+:root {
+  --gold: #ffd100;
+  --gold-dim: #9c7a2e;
+  --text: #e8dcc0;
+  --muted: #9d9480;
+  --panel: rgba(12, 11, 16, 0.92);
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  /* On phones 100vh includes the area behind the address bar; dvh is only what's visible. */
+  min-height: 100dvh;
+  color: var(--text);
+  font: 16px/1.45 Marcellus, Georgia, serif;
+  background: #0b090d;
+}
+/* A fixed layer rather than background-attachment: fixed, which mobile Safari ignores. */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background:
+    linear-gradient(rgba(10, 8, 20, 0.55), rgba(10, 8, 20, 0.35) 40%, rgba(10, 8, 20, 0.6)),
+    url('/sw.webp') center / cover no-repeat;
+}
+
+header { text-align: center; padding: 18px 12px 6px; }
+/* Text sitting directly on the artwork needs a dark halo to stay readable. */
+header h1, #whoami, .room-bar h2 { text-shadow: 0 2px 3px #000, 0 0 10px #000, 0 0 22px #000; }
+#account { display: flex; justify-content: center; align-items: center; gap: 12px; margin: 10px 0 0; }
+#account button { padding: 3px 10px; font-size: 0.8rem; }
+.tabs { display: flex; justify-content: center; gap: 10px; margin-bottom: 18px; }
+.tabs button[aria-pressed="false"] { background: #15131a; border-color: #5c5340; color: var(--muted); }
+#login-form { flex-direction: column; }
+#login-error { min-height: 1.45em; margin: 0; color: #ff6b5e; }
+h1, h2, h3, button {
+  font-family: Cinzel, Georgia, serif;
+  color: var(--gold);
+  text-shadow: 1px 1px 2px #000;
+}
+h1 { margin: 0; font-size: clamp(1.8rem, 5vw, 2.8rem); font-weight: 800; letter-spacing: 2px; }
+h2 { margin: 0 0 6px; }
+h3 {
+  margin: 0 0 12px;
+  padding-bottom: 6px;
+  font-size: 1.05rem;
+  border-bottom: 1px solid;
+  border-image: linear-gradient(90deg, transparent, var(--gold-dim), transparent) 1;
+}
+
+main { max-width: 1180px; margin: 0 auto; padding: 12px; }
+ul, ol { list-style: none; margin: 0; padding: 0; }
+.muted, small { color: var(--muted); }
+small { display: block; font-size: 0.82rem; }
+.gold { color: var(--gold); }
+
+.frame {
+  position: relative;
+  padding: 22px;
+  background: linear-gradient(160deg, rgba(48, 38, 30, 0.95), var(--panel) 55%);
+  border: 3px solid var(--gold-dim);
+  border-radius: 8px;
+  box-shadow: 0 0 0 2px #000, inset 0 0 0 1px #000, inset 0 0 0 3px #4a3a1c,
+    inset 0 0 40px #000, 0 12px 30px rgba(0, 0, 0, 0.7);
+}
+/* Corner rivets */
+.frame::before, .frame::after {
+  content: '';
+  position: absolute;
+  top: -7px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 1px solid #000;
+  background: radial-gradient(circle at 35% 30%, #ffe9a0, #a9801f 55%, #3d2b05);
+}
+.frame::before { left: -7px; }
+.frame::after { right: -7px; }
+.narrow { max-width: 440px; margin: 30px auto; text-align: center; }
+.medium { max-width: 680px; margin: 0 auto; }
+
+.tooltip {
+  max-width: 680px;
+  margin: 0 auto 14px;
+  padding: 10px 16px;
+  background: rgba(8, 10, 30, 0.95);
+  border: 2px solid #a8a8b8;
+  border-radius: 6px;
+  box-shadow: 0 0 0 1px #000;
+}
+#notice { color: #ff6b5e; text-align: center; }
+
+input:not([type="range"]) {
+  width: 100%;
+  min-width: 0;
+  padding: 9px 12px;
+  color: #fff;
+  font: inherit;
+  background: #050507;
+  border: 2px solid #6b5f48;
+  border-radius: 4px;
+  box-shadow: inset 0 2px 6px #000;
+}
+input:focus-visible, button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+form { display: flex; gap: 10px; margin-top: 12px; }
+
+button {
+  flex: none;
+  padding: 8px 18px;
+  font-weight: 600;
+  cursor: pointer;
+  background: linear-gradient(#a3190f, #6d0b05 50%, #4a0500);
+  border: 2px solid #b8952f;
+  border-radius: 5px;
+  box-shadow: 0 0 0 1px #000, inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+button:hover { filter: brightness(1.3); color: #fff; }
+button:active { transform: translateY(1px); }
+
+.list li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 10px;
+  border: 1px solid transparent;
+  border-bottom-color: #3a3124;
+}
+.list li > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.list strong { display: block; font-weight: 400; }
+#room-list strong { color: var(--gold); font-size: 1.1rem; }
+#room-list { min-height: 80px; overflow-y: auto; margin-bottom: 12px; }
+#room-list:empty { min-height: 0; }
+
+/* Playlist titles are coloured like item rarity. */
+#playlist { position: relative; max-height: 420px; overflow-y: auto; }
+#playlist strong { color: #4da3ff; }
+#playlist .played strong { color: #8a8a8a; }
+#playlist .current { border-color: #ff8000; border-radius: 4px; background: rgba(255, 128, 0, 0.12); }
+#playlist .current strong { color: #ff9a2e; }
+.number { width: 1.8em; text-align: right; color: var(--muted); }
+
+.room-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.room-bar h2 { margin: 0; text-align: center; overflow-wrap: anywhere; }
+#toast {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  z-index: 10;
+  width: max-content;
+  max-width: calc(100% - 24px);
+  margin: 0;
+  text-align: center;
+  color: var(--gold);
+}
+.columns { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
+
+#stage { position: relative; aspect-ratio: 16 / 9; background: #000; border: 2px solid #4a3a1c; }
+/* No pointer events: the video can't be clicked to pause, seek or open YouTube. */
+#stage iframe, #player { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; pointer-events: none; }
+#stage.tappable iframe { pointer-events: auto; }
+#stage.empty iframe { visibility: hidden; }
+#idle { display: none; position: absolute; inset: 0; margin: 0; place-content: center; padding: 16px; text-align: center; color: var(--muted); }
+#stage.empty #idle { display: grid; }
+#unlock { display: block; margin: 12px auto 0; }
+#now-playing { min-height: 1.45em; margin: 12px 0 8px; text-align: center; overflow-wrap: anywhere; }
+
+#castbar {
+  position: relative;
+  height: 22px;
+  background: #050507;
+  border: 2px solid #8d8d95;
+  border-radius: 4px;
+  overflow: hidden;
+}
+#castbar-fill { height: 100%; width: 0; background: linear-gradient(#ffe27a, #e59400 50%, #8a5200); transition: width 0.5s linear; }
+#castbar-time { position: absolute; inset: 0; display: grid; place-content: center; font-size: 0.8rem; color: #fff; text-shadow: 1px 1px 2px #000; }
+
+.controls { display: flex; align-items: center; gap: 12px; margin-top: 14px; }
+#volume { flex: 1; min-width: 0; max-width: 220px; accent-color: #e59400; }
+#skip { margin-left: auto; }
+#party { display: flex; flex-direction: column; gap: 8px; overflow-wrap: anywhere; }
+.remove { padding: 3px 9px; font-size: 0.8rem; }
+
+/* .frame sets position: relative and needs visible corner rivets, both unlike a plain dialog. */
+#leave-dialog { position: fixed; overflow: visible; width: min(420px, calc(100% - 32px)); color: var(--text); }
+#leave-dialog[open] { display: flex; flex-direction: column; gap: 10px; }
+#leave-dialog :is(h3, p) { margin: 0; }
+#leave-dialog::backdrop { background: rgba(0, 0, 0, 0.65); }
+#new-host { padding: 8px; color: #fff; font: inherit; background: #050507; border: 2px solid #6b5f48; border-radius: 4px; }
+button:disabled { filter: grayscale(1); opacity: 0.5; cursor: default; }
+
+/* Login and realm list. */
+body:has(#room[hidden]) { display: flex; flex-direction: column; }
+body:has(#room[hidden]) main { width: 100%; }
+body:has(#room[hidden]) :is(.narrow, .medium) { margin-top: 8px; margin-bottom: 8px; }
+/* The realm screen is exactly one screen tall, so a long list scrolls inside its box. */
+body:has(#lobby:not([hidden])) { height: 100vh; height: 100dvh; }
+body:has(#lobby:not([hidden])) main, #lobby { display: flex; flex-direction: column; min-height: 0; }
+#lobby { width: 100%; }
+
+/* PC: login and realm list sit in the middle of the screen. */
+@media (min-width: 821px) {
+  /* Auto margins, unlike justify-content, never push the top out of reach on short screens. */
+  body:has(#room[hidden]) header { margin-top: auto; }
+  body:has(#room[hidden]) main { margin-bottom: auto; }
+  body:has(#room[hidden]) :is(.narrow, .medium) { margin-top: 16px; margin-bottom: 16px; }
+}
+
+/* PC: player, playlist and party side by side. The two lists reach down the screen. */
+@media (min-width: 1100px) {
+  body:has(#room:not([hidden])) { display: flex; flex-direction: column; }
+  body:has(#room:not([hidden])) main { flex: 1; display: flex; flex-direction: column; width: 100%; max-width: 1500px; padding-bottom: 5vh; }
+  #room { flex: 1; display: flex; flex-direction: column; }
+  body:has(#room:not([hidden])) header { padding-top: 8px; }
+  body:has(#room:not([hidden])) h1 { font-size: 1.8rem; }
+  body:has(#room:not([hidden])) #account { margin-top: 4px; }
+  /* The playlist gets the room that the narrow party list doesn't need. */
+  .columns { flex: 1 0 auto; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1.55fr) clamp(170px, 15vw, 220px); }
+  .columns > :first-child { align-self: start; }
+  .playlist-panel, .party-panel { display: flex; flex-direction: column; }
+  /* contain: size makes long lists scroll instead of stretching the page. */
+  #playlist, #party { flex: 1; min-height: 0; max-height: none; overflow-y: auto; contain: size; }
+}
